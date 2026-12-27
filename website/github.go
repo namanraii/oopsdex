@@ -126,6 +126,74 @@ func (g github) people() (people []person, commits map[string]string, pictures m
 	return people, made, files, nil
 }
 
+// task is an open task on GitHub that somebody can take, for the page contribute/.
+type task struct {
+	Number int
+	Title  string // without "Small task: " or "Add error: " in front
+	Link   string
+	Size   string // small, medium or big, or empty for an entry of the handbook
+	Kind   string // code, error or check
+	Know   string // what you should know, from the task, like "Go, a little."
+	Taken  bool   // somebody works on it
+}
+
+var (
+	taskSize = regexp.MustCompile(`^(Small|Medium|Big) task: *`)
+	taskKind = regexp.MustCompile(`^Add (error|security check): *`)
+	taskKnow = regexp.MustCompile(`\*\*You should know:\*\* *([^\n]+)`)
+	mdLink   = regexp.MustCompile(`\[([^\]]+)\]\([^)]*\)`)
+)
+
+// plain turns a bit of Markdown into text: [pre-commit](https://...) becomes pre-commit.
+func plain(markdown string) string {
+	return strings.NewReplacer("`", "", "**", "").Replace(mdLink.ReplaceAllString(markdown, "$1"))
+}
+
+// tasks finds the open tasks that ask for help, the newest first.
+func (g github) tasks() ([]task, error) {
+	var tasks []task
+	for page := 1; ; page++ {
+		var list []struct {
+			Number    int
+			Title     string
+			URL       string `json:"html_url"`
+			Body      string
+			Assignees []struct{} `json:"assignees"`
+			Labels    []struct{ Name string }
+			Pull      *struct{} `json:"pull_request"`
+		}
+		if err := g.ask(fmt.Sprintf("/issues?state=open&labels=help%%20wanted&per_page=100&page=%d", page), &list); err != nil {
+			return nil, err
+		}
+		for _, i := range list {
+			if i.Pull != nil {
+				continue // GitHub lists pull requests as issues too
+			}
+			t := task{Number: i.Number, Title: i.Title, Link: i.URL, Kind: "code", Taken: len(i.Assignees) > 0}
+			if m := taskSize.FindStringSubmatch(t.Title); m != nil {
+				t.Size, t.Title = strings.ToLower(m[1]), t.Title[len(m[0]):]
+			} else if m := taskKind.FindStringSubmatch(t.Title); m != nil {
+				t.Kind, t.Title = map[string]string{"error": "error", "security check": "check"}[m[1]], t.Title[len(m[0]):]
+			}
+			if m := taskKnow.FindStringSubmatch(i.Body); m != nil {
+				t.Know = plain(strings.TrimSpace(m[1]))
+			}
+			for _, l := range i.Labels {
+				switch {
+				case l.Name == "new error" && t.Kind == "code":
+					t.Kind = "error"
+				case l.Name == "new security check" && t.Kind == "code":
+					t.Kind = "check"
+				}
+			}
+			tasks = append(tasks, t)
+		}
+		if len(list) < 100 {
+			return tasks, nil
+		}
+	}
+}
+
 // addOnline adds what isn't in the repository.
 func (s *site) addOnline() (err error) {
 	g := github{"https://api.github.com/repos/ultradevx/oopsdex", os.Getenv("GH_TOKEN")}
@@ -141,6 +209,9 @@ func (s *site) addOnline() (err error) {
 		return err
 	}
 	s.addAuthors(added, made)
+	if s.Tasks, err = g.tasks(); err != nil {
+		return err
+	}
 	return s.addNews()
 }
 

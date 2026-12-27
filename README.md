@@ -657,8 +657,9 @@ oopsdex serve                       # the same as a web page at http://localhost
 
 ## Contributing
 
-All contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md),
-look for issues labeled
+All contributions are welcome. [Help build Oopsdex](https://ultradevx.github.io/oopsdex/contribute/)
+lists the open tasks for your first pull request, the bigger ones, and the errors that are
+waiting. Start with [CONTRIBUTING.md](CONTRIBUTING.md), look for issues labeled
 [`good first issue`](../../issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22),
 or share your ideas in [Discussions](../../discussions).
 

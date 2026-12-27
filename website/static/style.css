@@ -91,6 +91,20 @@ button, .button { font: 600 18px/1.2 Rubik, system-ui, sans-serif; border: 0; bo
 .safe #copy:hover { background: #ffdc66; }
 .safe #save { background: none; color: inherit; box-shadow: inset 0 0 0 2px currentColor; }
 .clean { margin: 20px 0 0; max-height: 70vh; overflow: auto; padding: 18px 20px; border: 2px solid var(--line); border-radius: 18px; background: #16171d; color: #e8e8ec; font-size: 14.5px; line-height: 1.6; }
+/* contribute/ */
+.contribute section { margin-top: 44px; }
+.contribute section > p { max-width: 72ch; }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 22px 36px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.steps li { counter-increment: step; font-size: 17px; line-height: 1.5; }
+.steps li::before { content: counter(step); display: grid; place-items: center; width: 38px; height: 38px; margin-bottom: 12px; border-radius: 50%; background: #ffcf33; color: #16171d; font-weight: 700; }
+.steps strong { display: block; font-size: 19px; }
+@media (max-width: 640px) {
+  .steps { gap: 18px; }
+  .steps li { display: grid; grid-template-columns: 34px 1fr; gap: 0 14px; font-size: 16px; }
+  .steps li::before { grid-row: span 2; width: 34px; height: 34px; margin: 0; }
+}
+.tasks small { display: block; margin-top: 5px; color: var(--quiet); font-size: 14.5px; font-weight: 400; }
+.taken { margin-top: 34px; color: var(--quiet); }
 #fixes { margin-top: 34px; }
 #fixes h2 { font-size: 24px; }
 .clean mark { padding: 0 2px; border-radius: 4px; background: #ffcf33; color: #16171d; font-weight: 600; }
