@@ -338,3 +338,34 @@ func TestListJSON(t *testing.T) {
 		}
 	}
 }
+
+func TestExplainHidesSecretsTextAndJSON(t *testing.T) {
+	secret := "9c1d7e3b4a5f6c8d9e0f1a2b"
+	input := "SQLSTATE[HY000] [2002] Connection refused (SQL: select * from users where email = ana@shop.io and api_token = " + secret + ")\n"
+
+	code, out, errOut := oopsdex(input, "explain")
+	if code != exitOK || errOut != "" {
+		t.Fatalf("explain text: exit=%d err=%q out=%q", code, errOut, out)
+	}
+	if strings.Contains(out, secret) {
+		t.Errorf("explain text leaked secret: %s", out)
+	}
+	if !strings.Contains(out, "[hidden]") || !strings.Contains(out, "Connection refused") {
+		t.Errorf("explain text should keep error message and hide secret: %s", out)
+	}
+
+	code, jsonOut, errOut := oopsdex(input, "explain", "--json")
+	if code != exitOK || errOut != "" {
+		t.Fatalf("explain --json: exit=%d err=%q out=%q", code, errOut, jsonOut)
+	}
+	if strings.Contains(jsonOut, secret) {
+		t.Errorf("explain --json leaked secret: %s", jsonOut)
+	}
+	var findings []jsonFinding
+	if err := json.Unmarshal([]byte(jsonOut), &findings); err != nil || len(findings) == 0 {
+		t.Fatalf("invalid json findings: %v %s", err, jsonOut)
+	}
+	if !strings.Contains(findings[0].Text, "[hidden]") || !strings.Contains(findings[0].Text, "Connection refused") {
+		t.Errorf("explain --json text should keep error message and hide secret: %q", findings[0].Text)
+	}
+}

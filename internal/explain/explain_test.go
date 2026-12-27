@@ -68,3 +68,37 @@ func TestLogUnknownErrorsWithoutErrorWord(t *testing.T) {
 		}
 	}
 }
+
+func TestLogHidesSecretsInFindingsAndUnknown(t *testing.T) {
+	entries := []handbook.Entry{entry(t, "db", `SQLSTATE\[HY000\] \[2002\] Connection refused`)}
+	secret := "9c1d7e3b4a5f6c8d9e0f1a2b"
+	log := "SQLSTATE[HY000] [2002] Connection refused (SQL: select * from users where api_token = " + secret + ")\n"
+
+	report, err := Log(strings.NewReader(log), entries)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Findings) != 1 {
+		t.Fatalf("got %+v", report)
+	}
+	got := report.Findings[0].Text
+	if strings.Contains(got, secret) {
+		t.Errorf("finding leaked secret: %q", got)
+	}
+	if !strings.Contains(got, "Connection refused") || !strings.Contains(got, "[hidden]") {
+		t.Errorf("expected error message and [hidden], got %q", got)
+	}
+
+	unknownLog := "ERROR: upstream failed with password=supersecretvalue99\n"
+	unknownReport, err := Log(strings.NewReader(unknownLog), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(unknownReport.Unknown) != 1 {
+		t.Fatalf("got %+v", unknownReport)
+	}
+	gotUnknown := unknownReport.Unknown[0].Text
+	if strings.Contains(gotUnknown, "supersecretvalue99") || !strings.Contains(gotUnknown, "[hidden]") {
+		t.Errorf("unknown line should hide password: %q", gotUnknown)
+	}
+}

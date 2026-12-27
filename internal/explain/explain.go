@@ -8,6 +8,7 @@ import (
 	"sort"
 
 	"github.com/ultradevx/oopsdex/internal/handbook"
+	"github.com/ultradevx/oopsdex/internal/hide"
 	"github.com/ultradevx/oopsdex/internal/logs"
 )
 
@@ -62,6 +63,7 @@ func read(r io.Reader, entries []handbook.Entry) (Report, []string, error) {
 // collector builds a report from the lines of a log.
 type collector struct {
 	finder  finder
+	hide    hide.Lines
 	unknown []Unknown
 	lines   []string // the text of the unknown lines
 }
@@ -75,7 +77,7 @@ func (c *collector) line(number int, line []byte) {
 		return
 	}
 	line = bytes.TrimSpace(line)
-	text := logs.Excerpt(line)
+	text := logs.Excerpt([]byte(c.hide.Hide(string(line))))
 	for _, u := range c.unknown {
 		if u.Text == text {
 			return
@@ -97,6 +99,7 @@ func (c *collector) report() (Report, []string) {
 type finder struct {
 	entries []handbook.Entry
 	found   map[*handbook.Entry]*Finding
+	hide    hide.Lines
 }
 
 // line looks for every entry in one line. It reports whether there is a known error.
@@ -114,7 +117,7 @@ func (f *finder) line(number int, line []byte) (known bool) {
 		}
 		known = true
 		if before == nil {
-			f.found[e] = &Finding{Entry: e, Text: logs.Excerpt(line[start:]), FirstLine: number, LastLine: number, Count: 1}
+			f.found[e] = &Finding{Entry: e, Text: logs.Excerpt([]byte(f.hide.Hide(string(line[start:])))), FirstLine: number, LastLine: number, Count: 1}
 			continue
 		}
 		before.LastLine = number
