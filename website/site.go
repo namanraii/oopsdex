@@ -12,6 +12,7 @@ import (
 	"maps"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/ultradevx/oopsdex/internal/check"
@@ -34,11 +35,38 @@ type site struct {
 	Checks   []entry
 	Version  string            // the newest release, if we asked GitHub
 	People   []person          // everybody who helped, if we asked GitHub
+	Tasks    []task            // the open tasks that ask for help, if we asked GitHub
 	News     *news.News        // if we asked for them
 	Today    string            // the day of the build, like 2026-12-17
 	pictures map[string][]byte // of these people
 	program  map[string][]byte // what the page check/ runs, see buildProgram
 	checks   []handbook.Check
+}
+
+// OpenTasks are the tasks of a kind that nobody works on yet, of these sizes, the newest
+// first. The page contribute/ lists them.
+func (s *site) OpenTasks(kind string, sizes ...string) []task {
+	var list []task
+	for _, t := range s.Tasks {
+		if t.Kind == kind && !t.Taken && (len(sizes) == 0 || slices.Contains(sizes, t.Size)) {
+			list = append(list, t)
+		}
+	}
+	return list
+}
+
+// Few are the first of a list, so that a long one doesn't fill the page.
+func (s *site) Few(list []task, most int) []task { return list[:min(len(list), most)] }
+
+// TakenTasks says how many tasks somebody works on now.
+func (s *site) TakenTasks() int {
+	n := 0
+	for _, t := range s.Tasks {
+		if t.Taken {
+			n++
+		}
+	}
+	return n
 }
 
 // entry is the page of one error or one security check.
@@ -263,6 +291,8 @@ func (s *site) build() (map[string][]byte, error) {
 			Description: "New versions and security problems of the languages and frameworks that you use, and which version fixes them."}),
 		add("install/index.html", "install.html", page{Path: "install/", Title: "Install Oopsdex", Systems: systems,
 			Description: "Download Oopsdex for Windows, macOS or Linux, or install it with one command. Free and open source."}),
+		add("contribute/index.html", "contribute.html", page{Path: "contribute/", Title: "Help build Oopsdex",
+			Description: "Open tasks for your first pull request, bigger ones, and errors that you solved: what to do, where to start, and how we help."}),
 		add("share/index.html", "share.html", page{Path: "share/", Title: "Share a log without its secrets", Policy: sharePolicy, Script: "../check/share.js",
 			Description: "Paste a log and hide its passwords, keys, tokens, email addresses and public IP addresses before you share it. It stays in your browser."}),
 		add("check/index.html", "check.html", page{Path: "check/", Title: "Check your project for security problems", Policy: checkPolicy, Script: "report.js",
@@ -392,6 +422,13 @@ var functions = template.FuncMap{
 	"date":      date,
 	"checksums": func() string { return newest + "checksums.txt" },
 	"short":     func(link string) string { return strings.TrimSuffix(strings.TrimPrefix(link, "https://"), "/") },
+	// count writes a number with its word: "1 error", "134 errors".
+	"count": func(n int, one, many string) string {
+		if n == 1 {
+			return "1 " + one
+		}
+		return fmt.Sprintf("%d %s", n, many)
+	},
 }
 
 func render(name string, p page) ([]byte, error) {
